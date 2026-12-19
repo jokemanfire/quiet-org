@@ -11,7 +11,7 @@ from pathlib import Path
 
 from . import __version__
 from .audit import audit, render_audit
-from .digest import build_digest
+from .digest import build_digest, objective_tree
 from .ics import audit_ics, render_ics_audit
 from .llm import LlmNotConfigured, configured, summarize_digest
 from .notes import NotesError, apply_draft, draft_from_notes
@@ -118,6 +118,7 @@ def _parser() -> argparse.ArgumentParser:
     op.add_argument("--metric", required=True)
     op.add_argument("--owner", required=True)
     op.add_argument("--weeks", type=float, default=12.0)
+    op.add_argument("--parent", default=None, help="parent objective id (company -> team -> project)")
     op.set_defaults(func=cmd_objective_add)
     op = osub.add_parser("list", help="list objectives")
     op.set_defaults(func=cmd_objective_list)
@@ -284,7 +285,7 @@ def cmd_work_list(args) -> int:
 def cmd_objective_add(args) -> int:
     org = _load(args)
     objective = create_objective(
-        org, args.title, args.hypothesis, args.metric, args.owner, args.weeks
+        org, args.title, args.hypothesis, args.metric, args.owner, args.weeks, parent_id=args.parent
     )
     org.save()
     print(
@@ -314,13 +315,14 @@ def cmd_objective_review(args) -> int:
 def cmd_strategy(args) -> int:
     org = _load(args)
     now = time.time()
-    for objective in org.objectives:
+    for objective, depth in objective_tree(org):
         due = "  ⚠ 该复盘了" if objective.status == "active" and objective.review_at <= now else ""
-        print(f"[{objective.id}] {objective.title}  ({objective.status}, {objective.owner}){due}")
-        print(f"    指标: {objective.metric}")
+        pad = "  " * depth
+        print(f"{pad}[{objective.id}] {objective.title}  ({objective.status}, {objective.owner}){due}")
+        print(f"{pad}    指标: {objective.metric}")
         for item in org.work_items:
             if item.objective_id == objective.id and item.status in ("open", "doing"):
-                print(f"    - {item.id} {item.title} ({item.owner})")
+                print(f"{pad}    - {item.id} {item.title} ({item.owner})")
     unlinked = [w for w in org.work_items if w.status in ("open", "doing") and not w.objective_id]
     if unlinked:
         print("\n未挂到任何目标的工作:")

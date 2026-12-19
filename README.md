@@ -100,6 +100,7 @@ qo objective review o-xxxxxx --outcome continue --note "数据在涨，再给 4 
 规则：
 
 - 没有 `--hypothesis` / `--metric` / `--owner` 的目标建不出来；复盘周期最长 26 周，到期不续就提醒。
+- 目标可以有上下级（`--parent o-xxx`）：公司目标 → 部门目标 → 项目目标，最多三层；父目标是 `achieved`/`abandoned` 后不能再往下挂；`qo strategy` 和 `qo digest` 按缩进打印这棵树。
 - `objective review` 的 `continue / achieved / abandoned` 都会生成一条决策记录，**「我们决定继续做」也要留痕**。
 - 工作项可以（也应该）用 `--objective` 挂到一个目标上；`qo strategy`、`qo digest`、`qo audit` 都会把**没挂目标的工作**单独拎出来——要么挂个目标，要么砍掉。
 - 和目标一样，战略指标是公司从「汇报进展」转向「验证假设」的那一步。
@@ -151,13 +152,13 @@ src/quietorg/
   llm.py      可选 AI 层（OpenAI 兼容端点）
   notes.py    纪要 → 决策草稿（规则校验后才落地）
   cli.py      qo 命令
-tests/        50 个测试
+tests/        53 个测试
 examples/     演示脚本
 ```
 
 ## 限制与下一步
 
-- 目标之间还没有上下级树（公司目标 → 部门目标）；目前是平铺列表，`--objective` 只能挂一层。
+- 目标树最多三层，父目标达成/放弃时不会自动结束子目标；子目标需要各自 review。
 - 目前是单组织、本地 JSON；多人协作靠 git 合并 `org.json`（冲突时后写者刷新即可）。`--org` 默认读 `$QO_ORG` 或 `./org.json`。
 - 没有 Web UI / 机器人；优先做规则和审计的正确性。
 - AI 层目前是 digest 摘要 + 纪要→决策草稿（`qo notes`）；下一步：把提案里的反对意见归类成可投票的选项。

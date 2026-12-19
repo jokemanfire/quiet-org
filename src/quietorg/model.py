@@ -116,6 +116,7 @@ class Objective:
     created_at: float = 0.0
     review_at: float = 0.0
     status: str = "active"  # active | achieved | abandoned
+    parent_id: str | None = None
     review_decision_id: str | None = None
 
     to_dict = asdict

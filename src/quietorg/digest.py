@@ -7,6 +7,29 @@ import time
 from .rules import DAY
 
 
+def objective_tree(org) -> list[tuple[object, int]]:
+    """Objectives in parent-before-child order, with their depth."""
+    ids = {o.id for o in org.objectives}
+    roots = [o for o in org.objectives if not o.parent_id or o.parent_id not in ids]
+    out: list[tuple[object, int]] = []
+    seen: set[str] = set()
+
+    def walk(objective, depth: int) -> None:
+        if objective.id in seen:
+            return
+        seen.add(objective.id)
+        out.append((objective, depth))
+        for child in org.objectives:
+            if child.parent_id == objective.id:
+                walk(child, depth + 1)
+
+    for root in roots:
+        walk(root, 0)
+    for objective in org.objectives:  # cycles/orphans: still list them
+        walk(objective, 0)
+    return out
+
+
 def build_digest(org, days: float = 7.0, now: float | None = None) -> str:
     now = time.time() if now is None else now
     since = now - days * DAY
@@ -35,14 +58,18 @@ def build_digest(org, days: float = 7.0, now: float | None = None) -> str:
         lines.append("- 无")
     lines.append("")
 
-    objectives = [o for o in org.objectives if o.status == "active"]
+    active = [o for o in org.objectives if o.status == "active"]
     lines.append("## 战略目标")
-    if objectives:
-        for objective in sorted(objectives, key=lambda o: o.review_at):
+    if active:
+        active_ids = {o.id for o in active}
+        for objective, depth in objective_tree(org):
+            if objective.id not in active_ids:
+                continue
             due = "（该复盘了）" if objective.review_at <= now else ""
             linked = sum(1 for w in org.work_items if w.objective_id == objective.id and w.status in ("open", "doing"))
+            indent = "  " * depth
             lines.append(
-                f"- [{objective.id}] {objective.title} — {objective.metric}（{objective.owner}，"
+                f"{indent}- [{objective.id}] {objective.title} — {objective.metric}（{objective.owner}，"
                 f"{linked} 项工作，复盘 {time.strftime('%Y-%m-%d', time.localtime(objective.review_at))}{due}）"
             )
     else:

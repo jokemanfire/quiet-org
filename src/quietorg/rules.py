@@ -248,6 +248,21 @@ OBJECTIVE_DEFAULT_WEEKS = 12.0
 OBJECTIVE_MAX_WEEKS = 26.0
 
 
+OBJECTIVE_MAX_DEPTH = 3
+
+
+def _objective_depth(org, ident: str | None) -> int:
+    depth = 0
+    seen: set[str] = set()
+    while ident is not None:
+        if ident in seen:
+            raise RuleError("objective hierarchy has a cycle")
+        seen.add(ident)
+        depth += 1
+        ident = org.objective(ident).parent_id
+    return depth
+
+
 def create_objective(
     org,
     title: str,
@@ -256,6 +271,7 @@ def create_objective(
     owner: str,
     weeks: float = OBJECTIVE_DEFAULT_WEEKS,
     now: float | None = None,
+    parent_id: str | None = None,
 ) -> Objective:
     """Add a strategy objective.
 
@@ -278,7 +294,14 @@ def create_objective(
         owner=owner,
         created_at=now,
         review_at=now + weeks * 7 * DAY,
+        parent_id=parent_id,
     )
+    if parent_id is not None:
+        parent = org.objective(parent_id)
+        if parent.status != "active":
+            raise RuleError(f"parent objective {parent_id} is {parent.status}")
+        if _objective_depth(org, parent_id) >= OBJECTIVE_MAX_DEPTH:
+            raise RuleError(f"objective hierarchy is at most {OBJECTIVE_MAX_DEPTH} levels deep")
     org.objectives.append(objective)
     return objective
 

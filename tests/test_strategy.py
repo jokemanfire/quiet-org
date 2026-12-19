@@ -60,6 +60,47 @@ class ObjectiveRules(unittest.TestCase):
             add_work(self.org, "野活", "结果出现了", "指标", "bob", NOW + DAY, now=NOW, objective_id="o-nope")
 
 
+class ObjectiveHierarchy(unittest.TestCase):
+    def setUp(self):
+        self.org = Org()
+
+    def test_child_links_to_its_parent_and_is_indented(self):
+        root = create_objective(self.org, "降低沟通成本", "异步 digest", "会议成本 -40%", "ceo", now=NOW)
+        child = create_objective(self.org, "减少例会", "砍掉无决策的会", "例会数 -50%", "vp", now=NOW, parent_id=root.id)
+        self.assertEqual(child.parent_id, root.id)
+        text = build_digest(self.org, now=NOW)
+        self.assertIn("降低沟通成本", text)
+        self.assertIn("  - [" + child.id + "]", text)
+
+    def test_hierarchy_is_bounded_and_parents_must_be_active(self):
+        root = create_objective(self.org, "一层", "假设成立", "指标", "ceo", now=NOW)
+        two = create_objective(self.org, "二层", "假设成立", "指标", "vp", now=NOW, parent_id=root.id)
+        three = create_objective(self.org, "三层", "假设成立", "指标", "lead", now=NOW, parent_id=two.id)
+        with self.assertRaises(RuleError):
+            create_objective(self.org, "四层", "假设成立", "指标", "ic", now=NOW, parent_id=three.id)
+        with self.assertRaises(KeyError):
+            create_objective(self.org, "野孩子", "假设成立", "指标", "ic", now=NOW, parent_id="o-nope")
+        review_objective(self.org, root.id, "abandoned", "方向错了", "ceo", now=NOW + 1)
+        with self.assertRaises(RuleError):
+            create_objective(self.org, "挂到一个放弃的目标", "假设成立", "指标", "vp", now=NOW + 2, parent_id=root.id)
+
+    def test_cli_accepts_parent_and_prints_a_tree(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            org_path = str(Path(tmp) / "org.json")
+            out = io.StringIO()
+            with redirect_stdout(out):
+                main(["--org", org_path, "init"])
+                main(["--org", org_path, "objective", "add", "降低沟通成本", "--hypothesis", "异步 digest",
+                      "--metric", "会议成本 -40%", "--owner", "ceo"])
+                root_id = Org.load(org_path).objectives[0].id
+                main(["--org", org_path, "objective", "add", "减少例会", "--hypothesis", "砍掉无决策的会",
+                      "--metric", "例会数 -50%", "--owner", "vp", "--parent", root_id])
+                main(["--org", org_path, "strategy"])
+            text = out.getvalue()
+            self.assertIn("  [o-", text)
+            self.assertIn("减少例会", text)
+
+
 class StrategySurface(unittest.TestCase):
     def setUp(self):
         self.org = Org()
