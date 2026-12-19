@@ -89,12 +89,39 @@ class WorkItem:
     deadline: float
     status: str = "open"
     decision_id: str | None = None
+    objective_id: str | None = None
     created_at: float = 0.0
 
     to_dict = asdict
 
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "WorkItem":
+        return _from_dict(cls, data)
+
+
+@dataclass
+class Objective:
+    """A strategy item that can be falsified.
+
+    It must say what changes (hypothesis), how we will know (metric), who
+    owns it, and when it gets reviewed -- a goal without a review date is a
+    wish, not a strategy.
+    """
+
+    id: str
+    title: str
+    hypothesis: str
+    metric: str
+    owner: str
+    created_at: float = 0.0
+    review_at: float = 0.0
+    status: str = "active"  # active | achieved | abandoned
+    review_decision_id: str | None = None
+
+    to_dict = asdict
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "Objective":
         return _from_dict(cls, data)
 
 

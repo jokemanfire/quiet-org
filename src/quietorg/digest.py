@@ -35,6 +35,26 @@ def build_digest(org, days: float = 7.0, now: float | None = None) -> str:
         lines.append("- 无")
     lines.append("")
 
+    objectives = [o for o in org.objectives if o.status == "active"]
+    lines.append("## 战略目标")
+    if objectives:
+        for objective in sorted(objectives, key=lambda o: o.review_at):
+            due = "（该复盘了）" if objective.review_at <= now else ""
+            linked = sum(1 for w in org.work_items if w.objective_id == objective.id and w.status in ("open", "doing"))
+            lines.append(
+                f"- [{objective.id}] {objective.title} — {objective.metric}（{objective.owner}，"
+                f"{linked} 项工作，复盘 {time.strftime('%Y-%m-%d', time.localtime(objective.review_at))}{due}）"
+            )
+    else:
+        lines.append("- 无")
+    lines.append("")
+
+    unlinked = [w for w in org.work_items if w.status in ("open", "doing") and not w.objective_id]
+    if unlinked:
+        lines.append("## 未挂到任何战略目标的工作")
+        lines.extend(f"- [{w.id}] {w.title} — {w.owner}：要么挂个目标，要么砍掉" for w in unlinked)
+        lines.append("")
+
     work = [w for w in org.work_items if w.status in ("open", "doing")]
     lines.append("## 正在做的事")
     if work:

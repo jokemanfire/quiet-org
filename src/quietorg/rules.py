@@ -17,7 +17,7 @@ import re
 import time
 from typing import Iterable
 
-from .model import Decision, Meeting, Proposal, WorkItem, new_id
+from .model import Decision, Meeting, Objective, Proposal, WorkItem, new_id
 
 DAY = 86400.0
 PROPOSAL_DEFAULT_DAYS = 3
@@ -206,6 +206,7 @@ def add_work(
     deadline: float,
     decision_id: str | None = None,
     now: float | None = None,
+    objective_id: str | None = None,
 ) -> WorkItem:
     now = time.time() if now is None else now
     title = _text(title, "title", 2)
@@ -220,6 +221,8 @@ def add_work(
         )
     if decision_id is not None:
         org.decision(decision_id)
+    if objective_id is not None:
+        org.objective(objective_id)
     active = [w for w in org.work_items if w.owner == owner and w.status in ("open", "doing")]
     if len(active) >= WIP_LIMIT:
         raise RuleError(
@@ -233,7 +236,96 @@ def add_work(
         owner=owner,
         deadline=deadline,
         decision_id=decision_id,
+        objective_id=objective_id,
         created_at=now,
     )
     org.work_items.append(item)
     return item
+
+
+# -- strategy: objectives that can be falsified ---------------------------
+OBJECTIVE_DEFAULT_WEEKS = 12.0
+OBJECTIVE_MAX_WEEKS = 26.0
+
+
+def create_objective(
+    org,
+    title: str,
+    hypothesis: str,
+    metric: str,
+    owner: str,
+    weeks: float = OBJECTIVE_DEFAULT_WEEKS,
+    now: float | None = None,
+) -> Objective:
+    """Add a strategy objective.
+
+    No metric -> not a strategy, just a wish; no review date -> never falsified.
+    """
+    now = time.time() if now is None else now
+    title = _text(title, "objective title", 2)
+    hypothesis = _text(hypothesis, "hypothesis (what changes and why)", 3)
+    metric = _text(metric, "metric (how we will know)", 2)
+    owner = _text(owner, "owner", 2)
+    if weeks <= 0:
+        raise RuleError("weeks must be positive")
+    if weeks > OBJECTIVE_MAX_WEEKS:
+        raise RuleError(f"an objective may run at most {OBJECTIVE_MAX_WEEKS:.0f} weeks before a review")
+    objective = Objective(
+        id=new_id("o", title),
+        title=title,
+        hypothesis=hypothesis,
+        metric=metric,
+        owner=owner,
+        created_at=now,
+        review_at=now + weeks * 7 * DAY,
+    )
+    org.objectives.append(objective)
+    return objective
+
+
+def review_objective(
+    org,
+    ident: str,
+    outcome: str,
+    note: str,
+    owner: str,
+    weeks: float = OBJECTIVE_DEFAULT_WEEKS,
+    now: float | None = None,
+) -> Objective:
+    """Record a review: keep it (new review date), achieved, or abandon it.
+
+    Every review writes a Decision, so "we decided to keep going" is on the
+    record just like "we killed it".
+    """
+    now = time.time() if now is None else now
+    objective = org.objective(ident)
+    if objective.status != "active":
+        raise RuleError(f"objective {ident} is {objective.status}")
+    outcome = outcome.strip().lower()
+    if outcome not in ("continue", "achieved", "abandoned"):
+        raise RuleError("outcome must be continue, achieved or abandoned")
+    note = _text(note, "review note", 2)
+    owner = _text(owner, "review owner", 2)
+    if outcome == "continue":
+        if weeks <= 0 or weeks > OBJECTIVE_MAX_WEEKS:
+            raise RuleError(f"next review must be within {OBJECTIVE_MAX_WEEKS:.0f} weeks")
+        objective.review_at = now + weeks * 7 * DAY
+        verb = "继续"
+    else:
+        objective.status = outcome
+        verb = "达成" if outcome == "achieved" else "放弃"
+    decision = Decision(
+        id=new_id("d", f"{ident}:{outcome}"),
+        title=f"战略复盘：{objective.title}（{verb}）",
+        rationale=note,
+        owner=owner,
+        decided_at=now,
+    )
+    org.decisions.append(decision)
+    objective.review_decision_id = decision.id
+    return objective
+
+
+def due_objectives(org, now: float | None = None) -> list[Objective]:
+    now = time.time() if now is None else now
+    return [o for o in org.objectives if o.status == "active" and o.review_at <= now]

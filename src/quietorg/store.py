@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-from .model import Decision, Meeting, Proposal, WorkItem
+from .model import Decision, Meeting, Objective, Proposal, WorkItem
 
 DEFAULT_FILE = "org.json"
 
@@ -23,6 +23,7 @@ class Org:
         self.meetings = [Meeting.from_dict(item) for item in data.get("meetings", [])]
         self.work_items = [WorkItem.from_dict(item) for item in data.get("work_items", [])]
         self.decisions = [Decision.from_dict(item) for item in data.get("decisions", [])]
+        self.objectives = [Objective.from_dict(item) for item in data.get("objectives", [])]
 
     # -- lookups ---------------------------------------------------------
     def proposal(self, ident: str) -> Proposal:
@@ -43,6 +44,12 @@ class Org:
                 return item
         raise KeyError(f"unknown work item: {ident}")
 
+    def objective(self, ident: str) -> Objective:
+        for item in self.objectives:
+            if item.id == ident:
+                return item
+        raise KeyError(f"unknown objective: {ident}")
+
     def decision(self, ident: str) -> Decision:
         for item in self.decisions:
             if item.id == ident:
@@ -57,6 +64,7 @@ class Org:
             "meetings": [m.to_dict() for m in self.meetings],
             "work_items": [w.to_dict() for w in self.work_items],
             "decisions": [d.to_dict() for d in self.decisions],
+            "objectives": [o.to_dict() for o in self.objectives],
         }
 
     def save(self, path: Path | None = None) -> Path:

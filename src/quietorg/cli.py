@@ -21,11 +21,14 @@ from .rules import (
     add_work,
     approve,
     complete_meeting,
+    create_objective,
     create_proposal,
     decide_due,
+    due_objectives,
     object_to,
     request_meeting,
     resolve_objected,
+    review_objective,
     sweep_meetings,
 )
 from .store import DEFAULT_FILE, Org
@@ -102,9 +105,32 @@ def _parser() -> argparse.ArgumentParser:
     wp.add_argument("--owner", required=True)
     wp.add_argument("--days", type=float, default=3.0, help="deadline from now, in days")
     wp.add_argument("--decision", default=None, help="decision this report-only work serves")
+    wp.add_argument("--objective", default=None, help="strategy objective this work serves")
     wp.set_defaults(func=cmd_work_add)
     wp = wsub.add_parser("list", help="list work items")
     wp.set_defaults(func=cmd_work_list)
+
+    objective = sub.add_parser("objective", help="strategy objectives that can be falsified")
+    osub = objective.add_subparsers(dest="objective_command", required=True)
+    op = osub.add_parser("add", help="add an objective (hypothesis + metric + review date)")
+    op.add_argument("title")
+    op.add_argument("--hypothesis", required=True)
+    op.add_argument("--metric", required=True)
+    op.add_argument("--owner", required=True)
+    op.add_argument("--weeks", type=float, default=12.0)
+    op.set_defaults(func=cmd_objective_add)
+    op = osub.add_parser("list", help="list objectives")
+    op.set_defaults(func=cmd_objective_list)
+    op = osub.add_parser("review", help="review an objective: continue, achieved or abandoned")
+    op.add_argument("ident")
+    op.add_argument("--outcome", required=True, choices=["continue", "achieved", "abandoned"])
+    op.add_argument("--note", required=True)
+    op.add_argument("--owner", required=True)
+    op.add_argument("--weeks", type=float, default=12.0)
+    op.set_defaults(func=cmd_objective_review)
+
+    p = sub.add_parser("strategy", help="objectives, the work linked to them, and work linked to nothing")
+    p.set_defaults(func=cmd_strategy)
 
     p = sub.add_parser("audit", help="communication cost and waste in a window")
     p.add_argument("--hourly", type=float, default=300.0)
@@ -177,6 +203,8 @@ def cmd_decide(args) -> int:
             print(f"needs a human: {proposal.id}  {proposal.title}  ({len(proposal.objections)} objection(s))")
     for meeting in swept:
         print(f"expired recurring meeting: {meeting.id}  {meeting.title}")
+    for objective in due_objectives(org, now):
+        print(f"objective due for review: {objective.id}  {objective.title}")
     if not decided and not swept:
         print("nothing due")
     return 0
@@ -236,7 +264,10 @@ def cmd_meeting_sweep(args) -> int:
 def cmd_work_add(args) -> int:
     org = _load(args)
     deadline = time.time() + args.days * DAY
-    item = add_work(org, args.title, args.outcome, args.metric, args.owner, deadline, args.decision)
+    item = add_work(
+        org, args.title, args.outcome, args.metric, args.owner, deadline, args.decision,
+        objective_id=args.objective,
+    )
     org.save()
     print(f"{item.id}  {item.title}  owner={item.owner}")
     return 0
@@ -247,6 +278,57 @@ def cmd_work_list(args) -> int:
     for item in org.work_items:
         due = time.strftime("%Y-%m-%d", time.localtime(item.deadline))
         print(f"{item.id}  {item.status:<6}  {item.title}  owner={item.owner}  due={due}")
+    return 0
+
+
+def cmd_objective_add(args) -> int:
+    org = _load(args)
+    objective = create_objective(
+        org, args.title, args.hypothesis, args.metric, args.owner, args.weeks
+    )
+    org.save()
+    print(
+        f"{objective.id}  {objective.title}  review {time.strftime('%Y-%m-%d', time.localtime(objective.review_at))}"
+    )
+    return 0
+
+
+def cmd_objective_list(args) -> int:
+    org = _load(args)
+    for objective in org.objectives:
+        due = time.strftime("%Y-%m-%d", time.localtime(objective.review_at))
+        print(f"{objective.id}  {objective.status:<9}  {objective.title}  owner={objective.owner}  review={due}")
+    return 0
+
+
+def cmd_objective_review(args) -> int:
+    org = _load(args)
+    objective = review_objective(
+        org, args.ident, args.outcome, args.note, args.owner, args.weeks
+    )
+    org.save()
+    print(f"{objective.id} {objective.status}: {objective.title}")
+    return 0
+
+
+def cmd_strategy(args) -> int:
+    org = _load(args)
+    now = time.time()
+    for objective in org.objectives:
+        due = "  ⚠ 该复盘了" if objective.status == "active" and objective.review_at <= now else ""
+        print(f"[{objective.id}] {objective.title}  ({objective.status}, {objective.owner}){due}")
+        print(f"    指标: {objective.metric}")
+        for item in org.work_items:
+            if item.objective_id == objective.id and item.status in ("open", "doing"):
+                print(f"    - {item.id} {item.title} ({item.owner})")
+    unlinked = [w for w in org.work_items if w.status in ("open", "doing") and not w.objective_id]
+    if unlinked:
+        print("\n未挂到任何目标的工作:")
+        for item in unlinked:
+            print(f"  - {item.id} {item.title} ({item.owner}): 要么挂个目标，要么砍掉")
+    due = due_objectives(org, now)
+    if due:
+        print(f"\n{len(due)} 个目标到期需要复盘: " + ", ".join(o.id for o in due))
     return 0
 
 

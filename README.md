@@ -80,6 +80,30 @@ qo audit --ics calendar.ics --hourly 300 --days 30
   进行中工作        6，已过期 1
 ```
 
+## 战略规划：能被证伪的目标
+
+战略不是 PPT，是**有假设、有指标、有复盘日期的目标**；到期必须有人做一次「继续 / 达成 / 放弃」的决定，决定同样写进决策记录。
+
+```bash
+qo objective add "把沟通成本降下来" \
+  --hypothesis "把例会换成异步 digest，工程师每周多出 4 小时" \
+  --metric "会议成本/月 降 40%" --owner ceo --weeks 12
+
+qo work add "搭 digest 流水线" --outcome "每天 9 点自动发出摘要" \
+  --metric "连续 5 个工作日按时发出" --owner alice --days 3 \
+  --objective o-xxxxxx
+
+qo strategy                       # 目标 → 挂在上面的工作 → 没挂目标的野活
+qo objective review o-xxxxxx --outcome continue --note "数据在涨，再给 4 周" --owner ceo --weeks 4
+```
+
+规则：
+
+- 没有 `--hypothesis` / `--metric` / `--owner` 的目标建不出来；复盘周期最长 26 周，到期不续就提醒。
+- `objective review` 的 `continue / achieved / abandoned` 都会生成一条决策记录，**「我们决定继续做」也要留痕**。
+- 工作项可以（也应该）用 `--objective` 挂到一个目标上；`qo strategy`、`qo digest`、`qo audit` 都会把**没挂目标的工作**单独拎出来——要么挂个目标，要么砍掉。
+- 和目标一样，战略指标是公司从「汇报进展」转向「验证假设」的那一步。
+
 ## AI 在哪一层
 
 默认**不联网、不调模型**，全部规则是确定性的、可审计的。要 AI 就显式配置任意 OpenAI 兼容端点：
@@ -127,12 +151,13 @@ src/quietorg/
   llm.py      可选 AI 层（OpenAI 兼容端点）
   notes.py    纪要 → 决策草稿（规则校验后才落地）
   cli.py      qo 命令
-tests/        42 个测试
+tests/        50 个测试
 examples/     演示脚本
 ```
 
 ## 限制与下一步
 
+- 目标之间还没有上下级树（公司目标 → 部门目标）；目前是平铺列表，`--objective` 只能挂一层。
 - 目前是单组织、本地 JSON；多人协作靠 git 合并 `org.json`（冲突时后写者刷新即可）。`--org` 默认读 `$QO_ORG` 或 `./org.json`。
 - 没有 Web UI / 机器人；优先做规则和审计的正确性。
 - AI 层目前是 digest 摘要 + 纪要→决策草稿（`qo notes`）；下一步：把提案里的反对意见归类成可投票的选项。

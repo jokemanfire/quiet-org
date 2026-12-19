@@ -33,6 +33,9 @@ def audit(org, hourly: float = 300.0, days: float = 30.0, now: float | None = No
     needs_decision = [p for p in org.proposals if p.status == "needs_decision"]
     open_work = [w for w in org.work_items if w.status in ("open", "doing")]
     overdue = [w for w in open_work if w.deadline < now]
+    ungoverned = [w for w in open_work if not w.objective_id]
+    active_objectives = [o for o in org.objectives if o.status == "active"]
+    due_objectives = [o for o in active_objectives if o.review_at <= now]
 
     waste = waste_missing + waste_status
     return {
@@ -54,6 +57,11 @@ def audit(org, hourly: float = 300.0, days: float = 30.0, now: float | None = No
         "proposals_awaiting_a_human": len(needs_decision),
         "open_work": len(open_work),
         "overdue_work": len(overdue),
+        "active_objectives": len(active_objectives),
+        "objectives_due_review": len(due_objectives),
+        "work_without_objective": len(ungoverned),
+        "achieved_objectives": sum(1 for o in org.objectives if o.status == "achieved"),
+        "abandoned_objectives": sum(1 for o in org.objectives if o.status == "abandoned"),
     }
 
 
@@ -68,6 +76,8 @@ def render_audit(report: dict) -> str:
         f"  浪费合计          {report['waste_total']:.0f}（占会议成本 {report['waste_rate'] * 100:.1f}%）",
         f"  决策              {report['decisions']} 条，其中 {report['decided_by_consensus']} 条靠沉默通过",
         f"  待人类裁决的提案  {report['proposals_awaiting_a_human']}",
-        f"  进行中工作        {report['open_work']}，已过期 {report['overdue_work']}",
+        f"  进行中工作        {report['open_work']}，已过期 {report['overdue_work']}，未挂目标 {report['work_without_objective']}",
+        f"  战略目标          活跃 {report['active_objectives']}，待复盘 {report['objectives_due_review']}，"
+        f"已达成 {report['achieved_objectives']}，已放弃 {report['abandoned_objectives']}",
     ]
     return "\n".join(lines)

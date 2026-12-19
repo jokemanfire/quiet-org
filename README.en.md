@@ -31,4 +31,6 @@ Before adopting anything, price the status quo from a calendar export:
 qo audit --ics calendar.ics --hourly 300 --days 30
 ```
 
+Strategy is part of the record too: `qo objective add "Cut comms cost" --hypothesis "digest replaces standups" --metric "meeting cost -40%/month" --owner ceo --weeks 12`, link work with `--objective`, and `qo strategy` shows objectives, the work under them, and work linked to nothing. Reviews (`qo objective review`) record continue/achieved/abandoned as a decision.
+
 State is one diffable `org.json` (or `$QO_ORG`). See `README.md` (Chinese) for the full guide. MIT.
