@@ -23,4 +23,10 @@ qo audit --hourly 300 --days 30
 
 AI is optional: deterministic rules by default; set `QO_LLM_BASE_URL`, `QO_LLM_API_KEY`, `QO_LLM_MODEL` and use `qo digest --ai`. AI only drafts, classifies and summarizes — it never scores people or makes org decisions.
 
-State is one diffable `org.json`. See `README.md` (Chinese) for the full guide. MIT.
+Before adopting anything, price the status quo from a calendar export:
+
+```bash
+qo audit --ics calendar.ics --hourly 300 --days 30
+```
+
+State is one diffable `org.json` (or `$QO_ORG`). See `README.md` (Chinese) for the full guide. MIT.

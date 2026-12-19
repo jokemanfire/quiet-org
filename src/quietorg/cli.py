@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -11,6 +12,7 @@ from pathlib import Path
 from . import __version__
 from .audit import audit, render_audit
 from .digest import build_digest
+from .ics import audit_ics, render_ics_audit
 from .llm import LlmNotConfigured, configured, summarize_digest
 from .rules import (
     DAY,
@@ -30,7 +32,11 @@ from .store import DEFAULT_FILE, Org
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="qo", description="quiet-org: decisions instead of meetings")
-    parser.add_argument("--org", default=DEFAULT_FILE, help="path to org.json (default: ./org.json)")
+    parser.add_argument(
+        "--org",
+        default=os.environ.get("QO_ORG", DEFAULT_FILE),
+        help="path to org.json (default: $QO_ORG or ./org.json)",
+    )
     parser.add_argument("--version", action="version", version=__version__)
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -103,6 +109,7 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--hourly", type=float, default=300.0)
     p.add_argument("--days", type=float, default=30.0)
     p.add_argument("--json", action="store_true")
+    p.add_argument("--ics", default=None, help="price an .ics calendar export instead of org.json")
     p.set_defaults(func=cmd_audit)
 
     p = sub.add_parser("digest", help="one page that replaces the status meeting")
@@ -238,6 +245,10 @@ def cmd_work_list(args) -> int:
 
 
 def cmd_audit(args) -> int:
+    if args.ics:
+        report = audit_ics(args.ics, args.hourly, args.days)
+        print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else render_ics_audit(report))
+        return 0
     org = _load(args)
     report = audit(org, args.hourly, args.days)
     print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else render_audit(report))

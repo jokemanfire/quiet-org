@@ -79,6 +79,14 @@ class CliTests(unittest.TestCase):
         self.assertEqual(code, 2)
         self.assertIn("limit", err)
 
+    def test_audit_ics_prices_a_calendar_export(self):
+        fixture = str(Path(__file__).parent / "fixtures" / "sample.ics")
+        code, out, _ = self.run_cli("audit", "--ics", fixture, "--json")
+        self.assertEqual(code, 0)
+        report = json.loads(out)
+        self.assertEqual(report["meetings"], 4)
+        self.assertGreater(report["meeting_cost"], 0)
+
     def test_digest_ai_without_model_config_exits_2(self):
         self.run_cli("init")
         env = {k: v for k, v in os.environ.items() if not k.startswith("QO_LLM_")}

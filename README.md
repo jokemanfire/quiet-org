@@ -47,6 +47,24 @@ qo digest
 qo audit --hourly 300 --days 30
 ```
 
+先量出**导入前**的成本也可以——直接给 `audit` 一个日历导出：
+
+```bash
+qo audit --ics calendar.ics --hourly 300 --days 30
+```
+
+```
+日历基线审计（最近 30 天，时薪 300）
+  来源              calendar.ics
+  会议数            4（另有 1 个全天事件未计）
+  参会人时          7.25 小时
+  会议成本          2175
+  例行会议          1 个，成本 225
+  汇报/同步类会议   3 个，可被 digest 替代 975
+```
+
+这就是「先有基线，再谈节省」：用 `.ics` 里的真实会议算出当前的沟通税，之后每次审计都有了对照。全天事件和窗口外的事件不计。
+
 `qo audit` 输出示例：
 
 ```
@@ -95,16 +113,17 @@ src/quietorg/
   store.py    org.json 原子读写
   rules.py    四条规则（RuleError 即制度）
   audit.py    沟通成本与浪费审计
+  ics.py      日历导出（.ics）解析，用于导入前的成本基线
   digest.py   替代例会的摘要
   llm.py      可选 AI 层（OpenAI 兼容端点）
   cli.py      qo 命令
-tests/        26 个测试
+tests/        35 个测试
 examples/     演示脚本
 ```
 
 ## 限制与下一步
 
-- 目前是单组织、本地 JSON；多人协作靠 git 合并 `org.json`（冲突时后写者刷新即可）。
+- 目前是单组织、本地 JSON；多人协作靠 git 合并 `org.json`（冲突时后写者刷新即可）。`--org` 默认读 `$QO_ORG` 或 `./org.json`。
 - 没有 Web UI / 机器人；优先做规则和审计的正确性。
 - AI 层只有 digest 摘要；下一步：把会议纪要自动转成决策记录、把提案里的反对意见归类成可投票的选项。
 - 没有权限系统：谁能不能否决由团队约定，`resolve` 记录决策人。
