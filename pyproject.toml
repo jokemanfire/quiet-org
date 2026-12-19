@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "quiet-org"
+version = "0.1.0"
+description = "An AI-first company operating system: decisions instead of meetings, outcomes instead of busywork."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "jokemanfire" }]
+keywords = ["company", "management", "ai", "meetings", "async", "decision-record"]
+
+[project.scripts]
+qo = "quietorg.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
