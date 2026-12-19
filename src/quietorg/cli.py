@@ -14,6 +14,7 @@ from .audit import audit, render_audit
 from .digest import build_digest
 from .ics import audit_ics, render_ics_audit
 from .llm import LlmNotConfigured, configured, summarize_digest
+from .notes import NotesError, apply_draft, draft_from_notes
 from .rules import (
     DAY,
     RuleError,
@@ -111,6 +112,11 @@ def _parser() -> argparse.ArgumentParser:
     p.add_argument("--json", action="store_true")
     p.add_argument("--ics", default=None, help="price an .ics calendar export instead of org.json")
     p.set_defaults(func=cmd_audit)
+
+    p = sub.add_parser("notes", help="turn meeting notes into a draft decision + work items (needs the configured model)")
+    p.add_argument("file")
+    p.add_argument("--apply", action="store_true", help="record the draft and the rule-checked work items")
+    p.set_defaults(func=cmd_notes)
 
     p = sub.add_parser("digest", help="one page that replaces the status meeting")
     p.add_argument("--days", type=float, default=7.0)
@@ -252,6 +258,26 @@ def cmd_audit(args) -> int:
     org = _load(args)
     report = audit(org, args.hourly, args.days)
     print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else render_audit(report))
+    return 0
+
+
+def cmd_notes(args) -> int:
+    text = Path(args.file).read_text(encoding="utf-8")
+    try:
+        draft = draft_from_notes(text)
+    except (NotesError, LlmNotConfigured) as exc:
+        print(f"qo: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(draft, ensure_ascii=False, indent=2))
+    if args.apply:
+        org = _load(args)
+        decision, created, refused = apply_draft(org, draft)
+        org.save()
+        print(f"recorded decision {decision.id}: {decision.title}")
+        for item in created:
+            print(f"  work {item.id}  {item.title}  owner={item.owner}")
+        for line in refused:
+            print(f"  refused: {line}", file=sys.stderr)
     return 0
 
 

@@ -21,6 +21,8 @@ qo digest
 qo audit --hourly 300 --days 30
 ```
 
+AI can also turn meeting notes into a draft decision plus work items (`qo notes FILE [--apply]`); every item still goes through the outcome/metric/WIP rules, and invalid ones are dropped or refused.
+
 AI is optional: deterministic rules by default; set `QO_LLM_BASE_URL`, `QO_LLM_API_KEY`, `QO_LLM_MODEL` and use `qo digest --ai`. AI only drafts, classifies and summarizes — it never scores people or makes org decisions.
 
 Before adopting anything, price the status quo from a calendar export:

@@ -92,6 +92,15 @@ export QO_LLM_MODEL=deepseek-chat
 qo digest --ai   # 在摘要后追加三行「只需人类关注的事」
 ```
 
+AI 还能把会议纪要（或一段讨论记录）直接变成合规的决策记录和工作项：
+
+```bash
+qo notes notes.txt            # 只生成草稿，打印 JSON
+qo notes notes.txt --apply    # 写入 org.json；每个工作项仍要过 outcome/metric/WIP 规则
+```
+
+模型只输出 JSON（decision + work_items）；缺 outcome 或 metric 的工作项会被丢掉（`dropped` 计数），不合规的会在 apply 时被拒并列出原因——AI 没有绕过规则的权限。
+
 AI 的职责被限定在「**起草 / 归类 / 摘要**」：
 
 - 帮你把一段抱怨写成合规的提案或工作项（写出 outcome 和 metric）
@@ -116,8 +125,9 @@ src/quietorg/
   ics.py      日历导出（.ics）解析，用于导入前的成本基线
   digest.py   替代例会的摘要
   llm.py      可选 AI 层（OpenAI 兼容端点）
+  notes.py    纪要 → 决策草稿（规则校验后才落地）
   cli.py      qo 命令
-tests/        35 个测试
+tests/        42 个测试
 examples/     演示脚本
 ```
 
@@ -125,7 +135,8 @@ examples/     演示脚本
 
 - 目前是单组织、本地 JSON；多人协作靠 git 合并 `org.json`（冲突时后写者刷新即可）。`--org` 默认读 `$QO_ORG` 或 `./org.json`。
 - 没有 Web UI / 机器人；优先做规则和审计的正确性。
-- AI 层只有 digest 摘要；下一步：把会议纪要自动转成决策记录、把提案里的反对意见归类成可投票的选项。
+- AI 层目前是 digest 摘要 + 纪要→决策草稿（`qo notes`）；下一步：把提案里的反对意见归类成可投票的选项。
+- 会议纪要转草稿需要配置 OpenAI 兼容端点；没配置时 `qo notes` / `qo digest --ai` 会明确提示，不会偷偷调别的服务。
 - 没有权限系统：谁能不能否决由团队约定，`resolve` 记录决策人。
 
 ## License
