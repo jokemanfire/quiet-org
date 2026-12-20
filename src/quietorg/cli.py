@@ -14,6 +14,7 @@ from .audit import audit, render_audit
 from .digest import build_digest, objective_tree
 from .ics import audit_ics, render_ics_audit
 from .llm import LlmNotConfigured, configured, summarize_digest
+from .manager import render_report, run_cycle
 from .notes import NotesError, apply_draft, draft_from_notes
 from .rules import (
     DAY,
@@ -132,6 +133,11 @@ def _parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser("strategy", help="objectives, the work linked to them, and work linked to nothing")
     p.set_defaults(func=cmd_strategy)
+
+    p = sub.add_parser("manage", help="run one AI-manager cycle: close rules, nudge deadlines, flag drift")
+    p.add_argument("--dry-run", action="store_true", help="show what would happen without writing")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_manage)
 
     p = sub.add_parser("audit", help="communication cost and waste in a window")
     p.add_argument("--hourly", type=float, default=300.0)
@@ -331,6 +337,15 @@ def cmd_strategy(args) -> int:
     due = due_objectives(org, now)
     if due:
         print(f"\n{len(due)} 个目标到期需要复盘: " + ", ".join(o.id for o in due))
+    return 0
+
+
+def cmd_manage(args) -> int:
+    org = _load(args)
+    result = run_cycle(org, dry_run=args.dry_run)
+    if not args.dry_run:
+        org.save()
+    print(json.dumps(result, ensure_ascii=False, indent=2) if args.json else render_report(result))
     return 0
 
 

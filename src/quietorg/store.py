@@ -24,6 +24,8 @@ class Org:
         self.work_items = [WorkItem.from_dict(item) for item in data.get("work_items", [])]
         self.decisions = [Decision.from_dict(item) for item in data.get("decisions", [])]
         self.objectives = [Objective.from_dict(item) for item in data.get("objectives", [])]
+        # Manager journal: what the AI manager did or flagged, newest last.
+        self.journal: list[dict] = list(data.get("journal", []))
 
     # -- lookups ---------------------------------------------------------
     def proposal(self, ident: str) -> Proposal:
@@ -65,6 +67,7 @@ class Org:
             "work_items": [w.to_dict() for w in self.work_items],
             "decisions": [d.to_dict() for d in self.decisions],
             "objectives": [o.to_dict() for o in self.objectives],
+            "journal": list(self.journal),
         }
 
     def save(self, path: Path | None = None) -> Path:
